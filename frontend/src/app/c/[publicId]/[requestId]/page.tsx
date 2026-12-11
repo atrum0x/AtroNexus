@@ -8,10 +8,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { clientIpHeaders } from "@/lib/client-ip";
 
 import { CaptureFlow } from "./capture-flow";
+import { ReturnButton } from "./return-button";
 import { StatusBlock, type Tone } from "@/components/status-icon";
 
 export const metadata: Metadata = {
-  title: "Capture location · AtroNexus",
+  title: "AtroNexus",
   robots: { index: false, follow: false },
 };
 
@@ -67,13 +68,30 @@ async function CaptureLoader({
 
   if (link.already_sent) {
     return (
-      <Message icon={CheckCircle2} tone="success" title="Already captured">
-        This request was already saved to IFS. You can close this tab.
-      </Message>
+      <div className="flex flex-col gap-6">
+        <Message
+          icon={CheckCircle2}
+          tone="success"
+          title={link.name_only ? link.target_name : "Already captured"}
+        >
+          {link.name_only
+            ? "This was already saved."
+            : "This request was already saved to IFS. You can close this tab."}
+        </Message>
+        {link.return_url && <ReturnButton url={link.return_url} />}
+      </div>
     );
   }
 
-  return <CaptureFlow publicId={publicId} requestId={requestId} targetName={link.target_name} />;
+  return (
+    <CaptureFlow
+      publicId={publicId}
+      requestId={requestId}
+      targetName={link.target_name}
+      nameOnly={link.name_only}
+      returnUrl={link.return_url}
+    />
+  );
 }
 
 function Message({

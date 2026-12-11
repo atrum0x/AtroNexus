@@ -3221,13 +3221,30 @@
           "already_sent": {
             "type": "boolean",
             "title": "Already Sent"
+          },
+          "name_only": {
+            "type": "boolean",
+            "title": "Name Only"
+          },
+          "return_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Url"
           }
         },
         "type": "object",
         "required": [
           "target_name",
           "request_id",
-          "already_sent"
+          "already_sent",
+          "name_only",
+          "return_url"
         ],
         "title": "CaptureLinkInfo"
       },
@@ -3361,6 +3378,17 @@
             ],
             "title": "Writeback Error"
           },
+          "writeback_detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Writeback Detail"
+          },
           "sent_at": {
             "anyOf": [
               {
@@ -3392,6 +3420,7 @@
           "captured_at",
           "writeback_status",
           "writeback_error",
+          "writeback_detail",
           "sent_at"
         ],
         "title": "CaptureOut"
@@ -3580,6 +3609,23 @@
             "type": "boolean",
             "title": "Enabled",
             "default": true
+          },
+          "name_only": {
+            "type": "boolean",
+            "title": "Name Only",
+            "default": false
+          },
+          "return_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Url"
           }
         },
         "type": "object",
@@ -3633,6 +3679,21 @@
             "type": "boolean",
             "title": "Enabled"
           },
+          "name_only": {
+            "type": "boolean",
+            "title": "Name Only"
+          },
+          "return_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Url"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -3655,6 +3716,8 @@
           "http_method",
           "body_template",
           "enabled",
+          "name_only",
+          "return_url",
           "created_at",
           "updated_at"
         ],

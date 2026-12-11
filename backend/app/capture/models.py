@@ -44,6 +44,10 @@ class CaptureTarget(Base):
     # JSON object with {placeholders}; see app.capture.template.
     body_template: Mapped[str] = mapped_column(Text)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Shows only the page's name while it works, without explaining the steps.
+    name_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Opened when the capture is done, e.g. a link that opens the mobile app.
+    return_url: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[datetime] = mapped_column(UtcDateTime(), default=_now)
     updated_at: Mapped[datetime] = mapped_column(
         UtcDateTime(), default=_now, onupdate=_now
@@ -80,6 +84,8 @@ class Capture(Base):
     # "pending", "sent" or "failed".
     writeback_status: Mapped[str] = mapped_column(String(20), default="pending")
     writeback_error: Mapped[str | None] = mapped_column(String(1000))
+    # IFS's own error details; shown in the capture log, never on the page.
+    writeback_detail: Mapped[str | None] = mapped_column(Text)
     sent_at: Mapped[datetime | None] = mapped_column(UtcDateTime())
 
     target: Mapped[CaptureTarget] = relationship(lazy="joined")

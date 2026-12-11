@@ -92,6 +92,11 @@ export function CapturesTable({
                     <div className="mt-1 text-xs whitespace-normal text-destructive">
                       {c.writeback_error}
                     </div>
+                    {c.writeback_detail && (
+                      <div className="mt-1 max-w-md font-mono text-xs break-words whitespace-pre-wrap text-muted-foreground">
+                        {c.writeback_detail}
+                      </div>
+                    )}
                   </>
                 ) : (
                   <Badge variant="secondary">Sending</Badge>

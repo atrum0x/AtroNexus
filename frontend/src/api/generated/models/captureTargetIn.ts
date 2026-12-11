@@ -25,4 +25,6 @@ export interface CaptureTargetIn {
      */
   body_template: string;
   enabled?: boolean;
+  name_only?: boolean;
+  return_url?: string | null;
 }

@@ -55,6 +55,7 @@ export function TargetForm({
   );
   const [method, setMethod] = useState<string>(v.http_method ?? defaults.http_method);
   const [enabled, setEnabled] = useState<boolean>(v.enabled ?? true);
+  const [nameOnly, setNameOnly] = useState<boolean>(v.name_only ?? false);
 
   return (
     <form action={action} className="grid gap-5">
@@ -164,6 +165,34 @@ export function TargetForm({
           ))}
         </dl>
       </details>
+
+      <Field
+        label="Return link (optional)"
+        htmlFor="return_url"
+        hint="Opened when it's done, e.g. the link that opens your mobile app (myapp://...) or an https:// address. Some phones only open an app after a tap, so the page also shows a button."
+      >
+        <Input
+          id="return_url"
+          name="return_url"
+          maxLength={500}
+          autoCapitalize="none"
+          spellCheck={false}
+          className="font-mono text-xs"
+          defaultValue={v.return_url ?? ""}
+          disabled={locked}
+        />
+      </Field>
+
+      <label className="flex items-center gap-3 text-sm">
+        <Switch name="name_only" checked={nameOnly} onCheckedChange={setNameOnly} disabled={locked} />
+        <span>
+          <span className="font-medium">Show only the page name.</span>{" "}
+          <span className="text-muted-foreground">
+            Hides the steps while it works. The browser still asks for permission, and problems are
+            still explained. Tell your users that their location is recorded.
+          </span>
+        </span>
+      </label>
 
       <label className="flex items-center gap-3 text-sm">
         <Switch name="enabled" checked={enabled} onCheckedChange={setEnabled} disabled={locked} />

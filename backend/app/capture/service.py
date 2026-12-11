@@ -51,6 +51,7 @@ def submit(
     capture.captured_at = datetime.now(timezone.utc)
     capture.writeback_status = "pending"
     capture.writeback_error = None
+    capture.writeback_detail = None
     db.commit()
 
     try:
@@ -58,6 +59,7 @@ def submit(
     except (IfsError, ValueError) as exc:
         capture.writeback_status = "failed"
         capture.writeback_error = getattr(exc, "message", str(exc))[:1000]
+        capture.writeback_detail = getattr(exc, "detail", None)
         usage.record(db, target.organization_id, CAPTURE, usage.CAPTURE_FAILED, billable=False,
                      ref=f"capture:{capture.id}")
     else:
