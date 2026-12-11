@@ -16,6 +16,8 @@ export interface CaptureTargetOut {
   http_method: CaptureTargetOutHttpMethod;
   body_template: string;
   enabled: boolean;
+  name_only: boolean;
+  return_url: string | null;
   created_at: string;
   updated_at: string;
 }

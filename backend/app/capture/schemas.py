@@ -1,13 +1,20 @@
+import re
 from datetime import datetime
 from typing import Literal, Self
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.capture.template import validate_endpoint_path, validate_template
 
 # The request ID comes from an IFS link and goes into the IFS URL, so only
 # allow characters that can't change the URL's meaning.
 REQUEST_ID_PATTERN = r"^[A-Za-z0-9_.:-]{1,100}$"
+
+
+# App links use their own scheme (myapp://...), so any scheme is fine except
+# those that run code, read local files or aren't encrypted.
+_URL = re.compile(r"([a-z][a-z0-9+.-]*):[^\s\x00-\x1f]+", re.IGNORECASE)
+_BLOCKED_SCHEMES = {"javascript", "data", "vbscript", "blob", "file", "about", "http"}
 
 
 class CaptureTargetIn(BaseModel):
@@ -17,6 +24,19 @@ class CaptureTargetIn(BaseModel):
     http_method: Literal["PATCH", "POST"] = "PATCH"
     body_template: str = Field(min_length=2, max_length=10000)
     enabled: bool = True
+    name_only: bool = False
+    return_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("return_url")
+    @classmethod
+    def check_return_url(cls, value: str | None) -> str | None:
+        value = (value or "").strip()
+        if not value:
+            return None
+        match = _URL.fullmatch(value)
+        if match is None or match.group(1).lower() in _BLOCKED_SCHEMES:
+            raise ValueError("The return link must be an app link (like myapp://open) or start with https://.")
+        return value
 
     @model_validator(mode="after")
     def check_templates(self) -> Self:
@@ -35,6 +55,8 @@ class CaptureTargetOut(BaseModel):
     http_method: Literal["PATCH", "POST"]
     body_template: str
     enabled: bool
+    name_only: bool
+    return_url: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -63,6 +85,7 @@ class CaptureOut(BaseModel):
     captured_at: datetime
     writeback_status: str
     writeback_error: str | None
+    writeback_detail: str | None
     sent_at: datetime | None
 
 
@@ -73,6 +96,8 @@ class CaptureLinkInfo(BaseModel):
     target_name: str
     request_id: str
     already_sent: bool
+    name_only: bool
+    return_url: str | None
 
 
 class CaptureSubmit(BaseModel):

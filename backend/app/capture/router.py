@@ -47,6 +47,8 @@ def _target_out(t: CaptureTarget) -> CaptureTargetOut:
         http_method=t.http_method,  # type: ignore[arg-type]
         body_template=t.body_template,
         enabled=t.enabled,
+        name_only=t.name_only,
+        return_url=t.return_url,
         created_at=t.created_at,
         updated_at=t.updated_at,
     )
@@ -70,6 +72,7 @@ def _capture_out(c: Capture) -> CaptureOut:
         captured_at=c.captured_at,
         writeback_status=c.writeback_status,
         writeback_error=c.writeback_error,
+        writeback_detail=c.writeback_detail,
         sent_at=c.sent_at,
     )
 
@@ -93,6 +96,8 @@ def _apply(db: DbSession, org_id: int, target: CaptureTarget, body: CaptureTarge
     target.http_method = body.http_method
     target.body_template = body.body_template
     target.enabled = body.enabled
+    target.name_only = body.name_only
+    target.return_url = body.return_url
 
 
 @router.get("/defaults", response_model=CaptureDefaults)
@@ -254,7 +259,13 @@ def get_capture_link(
             Capture.writeback_status == "sent",
         )
     )
-    return CaptureLinkInfo(target_name=target.name, request_id=request_id, already_sent=bool(sent))
+    return CaptureLinkInfo(
+        target_name=target.name,
+        request_id=request_id,
+        already_sent=bool(sent),
+        name_only=target.name_only,
+        return_url=target.return_url,
+    )
 
 
 @public_router.post("/{public_id}/{request_id}", response_model=CaptureResult)

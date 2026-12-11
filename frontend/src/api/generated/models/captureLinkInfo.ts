@@ -9,4 +9,6 @@ export interface CaptureLinkInfo {
   target_name: string;
   request_id: string;
   already_sent: boolean;
+  name_only: boolean;
+  return_url: string | null;
 }

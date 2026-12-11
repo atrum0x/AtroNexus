@@ -26,6 +26,8 @@ function readForm(form: FormData): CaptureTargetIn {
     http_method: field(form, "http_method") === "POST" ? "POST" : "PATCH",
     body_template: (form.get("body_template") as string | null) ?? "",
     enabled: form.get("enabled") === "on",
+    name_only: form.get("name_only") === "on",
+    return_url: field(form, "return_url") ?? null,
   };
 }
 

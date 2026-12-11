@@ -24,6 +24,7 @@ class FakeIfs:
     def __init__(self, known_ids=("REQ-1", "REQ-2"), patch_status=204):
         self.known_ids = set(known_ids)
         self.patch_status = patch_status
+        self.patch_error = {"message": "Location is too far from the site"}
         self.calls: list[httpx.Request] = []
         self.token_calls = 0
 
@@ -51,9 +52,7 @@ class FakeIfs:
             if request.headers.get("If-Match") != 'W/"etag-1"':
                 return httpx.Response(412, json={"error": {"message": "ETag mismatch"}})
             if self.patch_status >= 400:
-                return httpx.Response(
-                    self.patch_status, json={"error": {"message": "Location is too far from the site"}}
-                )
+                return httpx.Response(self.patch_status, json={"error": self.patch_error})
             return httpx.Response(self.patch_status)
         return httpx.Response(405)
 
@@ -201,7 +200,8 @@ def public_url(target, request_id="REQ-1"):
 
 def test_capture_is_written_back_to_ifs(client, target, fake_ifs, auth_headers):
     info = client.get(public_url(target)).json()
-    assert info == {"target_name": "Receipt location", "request_id": "REQ-1", "already_sent": False}
+    assert info == {"target_name": "Receipt location", "request_id": "REQ-1", "already_sent": False,
+                    "name_only": False, "return_url": None}
 
     res = client.post(public_url(target), json=CAPTURED, headers={"X-Forwarded-For": "203.0.113.9"})
     assert res.json() == {"ok": True, "message": "Saved to IFS."}
@@ -258,6 +258,68 @@ def test_ifs_rejection_is_reported_and_can_be_retried(client, target, fake_ifs, 
     assert client.post(public_url(target), json=CAPTURED).json()["ok"]
     log = client.get("/api/capture/captures", headers=auth_headers).json()
     assert len(log) == 1 and log[0]["writeback_status"] == "sent"
+
+
+def test_ifs_error_details_reach_the_log_but_not_the_page(client, target, fake_ifs, auth_headers):
+    general = "Database error occurred. Contact administrator."
+    reason = "ORA-20105: CVisitLocationHandling.CNOACCESS: User X has no access to visit 1."
+    fake_ifs.patch_status = 500
+    fake_ifs.patch_error = {
+        "code": "DATABASE_ERROR", "message": general, "details": [{"code": 20105, "message": reason}]
+    }
+    res = client.post(public_url(target), json=CAPTURED).json()
+    assert res == {"ok": False, "message": f"IFS answered 500: {general}"}
+    log = client.get("/api/capture/captures", headers=auth_headers).json()
+    assert log[0]["writeback_detail"] == f"20105: {reason}"
+
+    # A successful retry clears it.
+    fake_ifs.patch_status = 204
+    assert client.post(public_url(target), json=CAPTURED).json()["ok"]
+    log = client.get("/api/capture/captures", headers=auth_headers).json()
+    assert log[0]["writeback_detail"] is None
+
+
+@pytest.mark.parametrize("details", ["plain text", {"message": "plain text"}, ["plain text"]])
+def test_ifs_error_details_in_other_shapes(details):
+    res = httpx.Response(500, json={"error": {"message": "x", "details": details}})
+    assert ifs_client._error_detail(res) == "plain text"
+
+
+@pytest.mark.parametrize("content", [b"<html>", b"[]", b'{"error": "x"}', b'{"error": {"message": "x"}}'])
+def test_ifs_errors_without_details(content):
+    assert ifs_client._error_detail(httpx.Response(500, content=content)) is None
+
+
+def _target_body(target, **changes):
+    keys = ("name", "connection_id", "endpoint_path", "http_method", "body_template")
+    return {**{k: target[k] for k in keys}, **changes}
+
+
+def test_page_options_default_to_off_and_reach_the_page(client, auth_headers, target):
+    assert target["name_only"] is False and target["return_url"] is None
+    body = _target_body(target, name_only=True, return_url=" myapp://open ")
+    saved = client.put(f"/api/capture/targets/{target['id']}", json=body, headers=auth_headers).json()
+    assert saved["name_only"] is True and saved["return_url"] == "myapp://open"
+    link = client.get(public_url(target)).json()
+    assert link["name_only"] is True and link["return_url"] == "myapp://open"
+
+
+@pytest.mark.parametrize("url,ok", [
+    ("https://example.com/done", True),
+    ("com.example.app://open", True),
+    ("intent://open#Intent;scheme=myapp;package=com.example;end", True),
+    ("", True),
+    ("javascript:alert(1)", False),
+    ("JavaScript:alert(1)", False),
+    ("data:text/html,x", False),
+    ("http://example.com", False),
+    ("/relative", False),
+    ("myapp://a b", False),
+])
+def test_return_url_takes_only_safe_links(client, auth_headers, target, url, ok):
+    body = _target_body(target, return_url=url)
+    res = client.put(f"/api/capture/targets/{target['id']}", json=body, headers=auth_headers)
+    assert res.status_code == (200 if ok else 422)
 
 
 @pytest.mark.parametrize("bad_id", ["REQ'1", "a b", "x" * 101, "REQ-1)/Other"])

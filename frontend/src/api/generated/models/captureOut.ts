@@ -22,5 +22,6 @@ export interface CaptureOut {
   captured_at: string;
   writeback_status: string;
   writeback_error: string | null;
+  writeback_detail: string | null;
   sent_at: string | null;
 }

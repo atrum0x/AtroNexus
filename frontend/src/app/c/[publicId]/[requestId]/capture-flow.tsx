@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
 import { sendCapture, type CaptureInput } from "./actions";
+import { ReturnButton } from "./return-button";
 import { StatusBlock } from "@/components/status-icon";
 
 type Step =
@@ -109,10 +110,16 @@ export function CaptureFlow({
   publicId,
   requestId,
   targetName,
+  nameOnly,
+  returnUrl,
 }: {
   publicId: string;
   requestId: string;
   targetName: string;
+  /** Shows the page's name instead of the steps. Problems are still explained. */
+  nameOnly: boolean;
+  /** Opened when it's done, e.g. a link that opens the mobile app. */
+  returnUrl: string | null;
 }) {
   const [step, setStep] = useState<Step>({ kind: "locating" });
   const [slow, setSlow] = useState(false);
@@ -126,13 +133,17 @@ export function CaptureFlow({
       const result = await sendCapture(publicId, requestId, input);
       if (result.ok) {
         setStep({ kind: "done", withLocation: input.status === "captured" });
-        // Closes the tab when IFS opened it as a pop-up. Browsers ignore this otherwise.
-        setTimeout(() => window.close(), 2500);
+        if (returnUrl) {
+          setTimeout(() => window.location.assign(returnUrl), 800);
+        } else {
+          // Closes the tab when IFS opened it as a pop-up. Browsers ignore this otherwise.
+          setTimeout(() => window.close(), 2500);
+        }
       } else {
         setStep({ kind: "failed", message: result.message, input });
       }
     },
-    [publicId, requestId],
+    [publicId, requestId, returnUrl],
   );
 
   const locate = useCallback(() => {
@@ -184,6 +195,27 @@ export function CaptureFlow({
     void send({ status: reason, location_error: message, ...deviceDetails() });
   };
 
+  if (nameOnly && (step.kind === "locating" || step.kind === "sending")) {
+    return (
+      <div className="py-2">
+        <StatusBlock icon={Loader2} tone="busy" motion="spin" title={targetName}>
+          Please wait.
+        </StatusBlock>
+      </div>
+    );
+  }
+
+  if (nameOnly && step.kind === "done") {
+    return (
+      <div className="flex flex-col gap-6 py-2">
+        <StatusBlock icon={CheckCircle2} tone="success" title={targetName}>
+          {returnUrl ? "Done." : "Done. You can close this tab."}
+        </StatusBlock>
+        {returnUrl && <ReturnButton url={returnUrl} />}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col items-center gap-6 py-2 text-center">
       <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
@@ -217,13 +249,16 @@ export function CaptureFlow({
       )}
 
       {step.kind === "done" && (
-        <StatusBlock
-          icon={CheckCircle2}
-          tone="success"
-          title={step.withLocation ? "Location captured" : "Saved without a location"}
-        >
-          You can close this tab and go back to IFS.
-        </StatusBlock>
+        <>
+          <StatusBlock
+            icon={CheckCircle2}
+            tone="success"
+            title={step.withLocation ? "Location captured" : "Saved without a location"}
+          >
+            You can close this tab and go back to IFS.
+          </StatusBlock>
+          {returnUrl && <ReturnButton url={returnUrl} />}
+        </>
       )}
 
       {step.kind === "no-location" && (
@@ -260,7 +295,9 @@ export function CaptureFlow({
         </>
       )}
 
-      <p className="font-mono text-xs text-muted-foreground">Request {requestId}</p>
+      {!nameOnly && (
+        <p className="font-mono text-xs text-muted-foreground">Request {requestId}</p>
+      )}
     </div>
   );
 }

@@ -40,10 +40,13 @@ def _tls_context() -> ssl.SSLContext:
 
 
 class IfsError(Exception):
-    def __init__(self, message: str, status_code: int | None = None):
+    def __init__(self, message: str, status_code: int | None = None, detail: str | None = None):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        # What IFS sent besides the message, e.g. the Oracle error. For admins
+        # only: it can name database objects and users.
+        self.detail = detail
 
 
 @dataclass
@@ -134,7 +137,11 @@ class IfsClient:
             raise IfsError(f"Can't reach IFS: {exc}") from exc
 
         if res.status_code >= 400:
-            raise IfsError(f"IFS answered {res.status_code}: {_error_text(res)}", res.status_code)
+            raise IfsError(
+                f"IFS answered {res.status_code}: {_error_text(res)}",
+                res.status_code,
+                _error_detail(res),
+            )
         body: Any = None
         if res.content:
             try:
@@ -167,6 +174,26 @@ def _error_text(res: httpx.Response) -> str:
         if isinstance(err, str):
             return err[:300]
     return str(data)[:300]
+
+
+def _error_detail(res: httpx.Response) -> str | None:
+    """The "details" of an IFS error. The message itself is often only
+    "Database error occurred", with the real reason in here."""
+    try:
+        err = res.json().get("error")
+    except (ValueError, AttributeError):
+        return None
+    details = err.get("details") if isinstance(err, dict) else None
+    if not details:
+        return None
+    lines = []
+    for item in details if isinstance(details, list) else [details]:
+        if isinstance(item, dict) and item.get("message"):
+            code = item.get("code")
+            lines.append(f"{code}: {item['message']}" if code else str(item["message"]))
+        else:
+            lines.append(str(item))
+    return "\n".join(lines)[:2000]
 
 
 def forget_token(connection_id: int) -> None:
