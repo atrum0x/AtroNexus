@@ -271,14 +271,16 @@ export function CaptureFlow({
               <RotateCw />
               Try again
             </Button>
-            <Button
-              variant="ghost"
-              size="lg"
-              className="h-11"
-              onClick={() => sendWithoutLocation(step.reason, step.message)}
-            >
-              Continue without location
-            </Button>
+            {!nameOnly && (
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-11"
+                onClick={() => sendWithoutLocation(step.reason, step.message)}
+              >
+                Continue without location
+              </Button>
+            )}
           </div>
         </>
       )}
